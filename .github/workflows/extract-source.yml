@@ -1,0 +1,54 @@
+name: Recover launcher source archive
+
+on:
+  push:
+    branches:
+      - fix/auth-challenge-register-2026-12-24
+    paths:
+      - .github/workflows/extract-source.yml
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repair branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/auth-challenge-register-2026-12-24
+      - name: Extract source archive
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("Krypto-Launcher-0.9.11.zip")
+          if not archive.is_file():
+              raise SystemExit("Launcher ZIP not found in repository root")
+          destination = Path("recovered-source")
+          if destination.exists():
+              shutil.rmtree(destination)
+          destination.mkdir()
+          with ZipFile(archive) as z:
+              for item in z.infolist():
+                  target = (destination / item.filename).resolve()
+                  if destination.resolve() not in target.parents and target != destination.resolve():
+                      raise SystemExit(f"Unsafe archive path: {item.filename}")
+              z.extractall(destination)
+          files = [p for p in destination.rglob("*") if p.is_file()]
+          if not files:
+              raise SystemExit("Archive extraction produced no files")
+          print(f"Extracted {len(files)} files")
+          for p in files[:100]:
+              print(p.as_posix())
+          PY
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recovered-source
+          git commit -m "Extract 0.9.11 launcher source for repair"
+          git push origin HEAD:fix/auth-challenge-register-2026-12-24
