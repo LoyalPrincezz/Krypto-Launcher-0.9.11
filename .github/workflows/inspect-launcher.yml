@@ -1,0 +1,29 @@
+name: Inspect launcher archive
+on:
+  push:
+    branches:
+      - fix/2fa-resend-integration
+    paths:
+      - .github/workflows/inspect-launcher.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract launcher archive
+        run: |
+          mkdir -p extracted
+          unzip -q Krypto-Launcher-0.9.11.zip -d extracted
+          echo "Archive contents:"
+          find extracted -maxdepth 5 -type f | sort | head -300
+      - name: Upload extracted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: krypto-launcher-extracted
+          path: extracted/
+          if-no-files-found: error
