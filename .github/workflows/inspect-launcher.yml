@@ -1,0 +1,36 @@
+name: Inspect launcher archive
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/inspect-launcher.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and inspect launcher
+        run: |
+          mkdir -p extracted decompiled
+          curl -fL "https://raw.githubusercontent.com/LoyalPrincezz/Krypto-Launcher-0.9.11/main/Krypto-Launcher-0.9.11.zip" -o launcher.zip
+          unzip -q launcher.zip -d extracted
+          echo "=== JAR MANIFEST ==="
+          unzip -p extracted/builds/linux/Krypto-Launcher.jar META-INF/MANIFEST.MF || true
+          echo "=== AUTH CLASS INVENTORY ==="
+          jar tf extracted/builds/linux/Krypto-Launcher.jar | grep -Ei 'auth|login|register|account|password|api|recovery|twofactor|otp' | head -250 || true
+          curl -fL https://www.benf.org/other/cfr/cfr-0.152.jar -o cfr.jar
+          java -jar cfr.jar extracted/builds/linux/Krypto-Launcher.jar --outputdir decompiled --silent true
+          echo "=== AUTH-RELATED SOURCE ==="
+          find decompiled -type f | grep -Ei 'Auth|Login|Register|Account|Password|Api|Recovery|TwoFactor|Otp' | sort | while read f; do echo "===== $f ====="; sed -n '1,260p' "$f"; done
+          echo "=== BUILD FILES ==="
+          sed -n '1,260p' extracted/Build-Krypto-Launcher.bat
+          find extracted/tools -maxdepth 1 -type f -print
+      - name: Upload decompiled sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: krypto-launcher-decompiled
+          path: |
+            extracted/
+            decompiled/
+          if-no-files-found: error
